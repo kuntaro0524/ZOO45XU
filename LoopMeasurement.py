@@ -14,6 +14,7 @@ import Beamsize
 import BeamsizeConfig
 import GonioVec
 import ScheduleBSS
+import DetectorConfig
 # import AnaShika
 import CrystalSpot
 import KUMA
@@ -52,6 +53,9 @@ class LoopMeasurement:
         config_dir = "/isilon/blconfig/%s/" % beamline.lower()
         self.beamsizeconf = BeamsizeConfig.BeamsizeConfig(config_dir)
         self.bss_config = "%s/bss/bss.config" % config_dir
+        self.beamline_ini = os.path.join(config_dir, "beamline.ini")
+        self.detector_config = DetectorConfig.DetectorConfig(
+            self.bss_config, self.beamline_ini)
 
         self.multi_dir = "/isilon/users/admin45/admin45/AutoUsers/190420/"
 
@@ -486,7 +490,15 @@ class LoopMeasurement:
         rss.setCL(dist_raster)
         # 2019/10/26 Detector cover scan for salt screening
         if cond['cover_scan_flag'] == 1 and beamline.lower() == "bl45xu":
-            rss.setCoverScan()
+            cover_enabled, detector_model, warning_reason = \
+                self.detector_config.decideCoverScan(True)
+            if cover_enabled:
+                rss.setCoverScan()
+            else:
+                self.logger.warning(
+                    "Detector cover scan request was disabled: "
+                    "detector=%s beamline_ini=%s reason=%s" %
+                    (detector_model, self.beamline_ini, warning_reason))
         rss.setImgDire(raster_path)
         rss.setStartPhi(phi)
         rss.setMode(scan_mode)
